@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Tacho</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#0a0a0f;--bg2:#12121a;--bg3:#1a1a26;--card:#16161f;
+  --accent:#00e5ff;--accent2:#ff4d6d;--accent3:#a8ff3e;
+  --text:#f0f0ff;--text2:#888899;
+  --border:rgba(0,229,255,0.15);
+}
+[data-theme="light"]{
+  --bg:#f0f2f5;--bg2:#e4e7ed;--bg3:#d8dce6;--card:#ffffff;
+  --accent:#0077cc;--accent2:#e01040;--accent3:#2d8a00;
+  --text:#0a0a1a;--text2:#555570;
+  --border:rgba(0,119,204,0.2);
+}
+
+html,body{
+  width:100%;height:100%;overflow:hidden;
+  background:var(--bg);color:var(--text);
+  font-family:'Space Mono',monospace;
+  -webkit-tap-highlight-color:transparent;
+  user-select:none;
+  transition:background .3s,color .3s;
+}
+
+/* ─── LAYOUT SHELL ─── */
+#shell{
+  position:fixed;inset:0;
+  display:grid;
+  grid-template-rows:48px 1fr;
+}
+
+/* ─── HEADER ─── */
+#header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 14px;
+  background:var(--bg2);
+  border-bottom:1px solid var(--border);
+  z-index:20;
+}
+#header-title{
+  font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;
+  letter-spacing:4px;color:var(--accent);
+}
+#header-right{display:flex;align-items:center;gap:8px;}
+
+.hbtn{
+  background:none;border:1px solid var(--border);border-radius:6px;
+  color:var(--text2);font-size:15px;
+  width:32px;height:32px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:all .15s;flex-shrink:0;
+}
+.hbtn:active{opacity:.6;transform:scale(.92);}
+
+#gps-status{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--text2);}
+#gps-dot{
+  width:7px;height:7px;border-radius:50%;background:var(--text2);
+  transition:background .3s;flex-shrink:0;
+}
+#gps-dot.active{background:var(--accent3);}
+#gps-dot.error{background:var(--accent2);}
+#gps-dot.searching{background:var(--accent);animation:blink 1.1s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ─── MAIN AREA ─── */
+#main{
+  position:relative;
+  overflow:hidden;
+}
+
+/* Portrait */
+#portrait-layout{
+  display:flex;flex-direction:column;align-items:center;
+  width:100%;height:100%;padding:12px 12px 8px;
+  gap:10px;
+}
+/* Landscape */
+#landscape-layout{
+  display:none;
+  width:100%;height:100%;
+  padding:10px 14px;
+  align-items:center;
+  gap:14px;
+}
+
+/* ─── GAUGE ─── */
+.gauge-wrap{position:relative;flex-shrink:0;}
+.gauge-wrap canvas{display:block;}
+.speed-overlay{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  pointer-events:none;
+}
+.speed-num{
+  font-family:'Orbitron',sans-serif;font-weight:900;
+  color:var(--text);line-height:1;letter-spacing:-2px;
+  transition:color .2s;
+}
+.speed-unit{
+  font-family:'Space Mono',monospace;
+  color:var(--text2);letter-spacing:3px;margin-top:3px;
+}
+
+/* ─── STAT CARDS ─── */
+.stats-grid{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:8px;width:100%;
+}
+.stats-col{display:flex;flex-direction:column;gap:8px;flex:1;}
+
+.stat-card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:12px;padding:12px 14px;
+  display:flex;flex-direction:column;gap:3px;
+  position:relative;overflow:hidden;
+  transition:background .3s;flex-shrink:0;
+}
+.stat-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;opacity:.7;
+}
+.sc-top::before{background:var(--accent2);}
+.sc-dist::before{background:var(--accent3);}
+
+.stat-label{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--text2);}
+.stat-val{font-family:'Orbitron',sans-serif;font-weight:700;line-height:1.1;}
+.stat-val.v-top{color:var(--accent2);}
+.stat-val.v-dist{color:var(--accent3);}
+.stat-unit-sm{font-size:10px;color:var(--text2);letter-spacing:1px;}
+
+/* ─── RESET BUTTON ─── */
+.reset-btn{
+  width:100%;
+  background:transparent;border:1px solid var(--border);border-radius:10px;
+  color:var(--text2);font-family:'Space Mono',monospace;
+  letter-spacing:3px;text-transform:uppercase;cursor:pointer;
+  transition:all .2s;flex-shrink:0;
+}
+.reset-btn:active{background:var(--bg3);color:var(--accent2);border-color:var(--accent2);transform:scale(.98);}
+
+/* ─── ERROR ─── */
+#error-msg{
+  display:none;position:absolute;bottom:8px;left:50%;transform:translateX(-50%);
+  background:var(--bg3);border:1px solid var(--accent2);color:var(--accent2);
+  font-size:10px;padding:6px 14px;border-radius:8px;
+  text-align:center;max-width:90%;letter-spacing:1px;z-index:30;white-space:nowrap;
+}
+
+/* ─── SETTINGS PANEL ─── */
+#settings-overlay{
+  display:none;position:fixed;inset:0;z-index:100;
+  background:rgba(0,0,0,.55);
+  align-items:center;justify-content:center;
+}
+#settings-overlay.open{display:flex;}
+
+#settings-panel{
+  background:var(--bg2);border:1px solid var(--border);border-radius:16px;
+  padding:22px 20px 18px;width:min(320px,90vw);
+  display:flex;flex-direction:column;gap:18px;
+}
+#settings-panel h2{
+  font-family:'Orbitron',sans-serif;font-size:13px;
+  letter-spacing:3px;color:var(--accent);margin-bottom:2px;
+}
+.setting-row{display:flex;flex-direction:column;gap:8px;}
+.setting-row label{font-size:11px;letter-spacing:1px;color:var(--text2);text-transform:uppercase;}
+
+.preset-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}
+.preset-btn{
+  background:var(--bg3);border:1px solid var(--border);border-radius:8px;
+  color:var(--text2);font-family:'Space Mono',monospace;font-size:12px;
+  padding:8px 4px;cursor:pointer;transition:all .15s;text-align:center;
+}
+.preset-btn:active,.preset-btn.active{
+  background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:700;
+}
+
+.custom-row{display:flex;align-items:center;gap:10px;}
+.custom-row input[type=number]{
+  flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:8px;
+  color:var(--text);font-family:'Space Mono',monospace;font-size:14px;
+  padding:9px 12px;outline:none;
+}
+.custom-row input[type=number]:focus{border-color:var(--accent);}
+.custom-row span{font-size:11px;color:var(--text2);white-space:nowrap;}
+
+#settings-close{
+  background:var(--bg3);border:1px solid var(--border);border-radius:10px;
+  color:var(--text);font-family:'Space Mono',monospace;font-size:11px;
+  letter-spacing:2px;padding:11px;cursor:pointer;
+  transition:all .15s;text-transform:uppercase;
+}
+#settings-close:active{background:var(--accent);color:var(--bg);border-color:var(--accent);}
+
+/* ─── SPEED LIMIT WARNING ─── */
+#limit-warn{
+  position:absolute;top:6px;right:8px;
+  display:none;
+  background:var(--accent2);color:#fff;
+  font-family:'Orbitron',sans-serif;font-size:11px;font-weight:700;
+  padding:4px 10px;border-radius:20px;letter-spacing:1px;
+  z-index:10;animation:blink 1s ease-in-out infinite;
+}
+</style>
+</head>
+<body>
+<div id="shell">
+  <div id="header">
+    <span id="header-title">TACHO</span>
+    <div id="gps-status">
+      <div id="gps-dot"></div>
+      <span id="gps-label">GPS</span>
+    </div>
+    <div id="header-right">
+      <button class="hbtn" id="settings-btn" title="Einstellungen">⚙️</button>
+      <button class="hbtn" id="theme-btn" title="Theme">🌙</button>
+    </div>
+  </div>
+
+  <div id="main">
+    <!-- PORTRAIT -->
+    <div id="portrait-layout">
+      <div class="gauge-wrap" id="gauge-p">
+        <canvas id="canvas-p"></canvas>
+        <div class="speed-overlay">
+          <span class="speed-num" id="spd-p">0</span>
+          <span class="speed-unit" id="unit-p">km/h</span>
+        </div>
+      </div>
+      <div class="stats-grid" id="stats-p">
+        <div class="stat-card sc-top">
+          <span class="stat-label">Höchstgeschw.</span>
+          <span class="stat-val v-top" id="max-p">0</span>
+          <span class="stat-unit-sm">km/h</span>
+        </div>
+        <div class="stat-card sc-dist">
+          <span class="stat-label">Strecke</span>
+          <span class="stat-val v-dist" id="dist-p">0.00</span>
+          <span class="stat-unit-sm">km</span>
+        </div>
+      </div>
+      <button class="reset-btn" id="reset-p">↺ Reset Strecke</button>
+    </div>
+
+    <!-- LANDSCAPE -->
+    <div id="landscape-layout">
+      <div class="gauge-wrap" id="gauge-l">
+        <canvas id="canvas-l"></canvas>
+        <div class="speed-overlay">
+          <span class="speed-num" id="spd-l">0</span>
+          <span class="speed-unit" id="unit-l">km/h</span>
+        </div>
+      </div>
+      <div class="stats-col">
+        <div class="stat-card sc-top">
+          <span class="stat-label">Höchstgeschwindigkeit</span>
+          <span class="stat-val v-top" id="max-l">0</span>
+          <span class="stat-unit-sm">km/h</span>
+        </div>
+        <div class="stat-card sc-dist">
+          <span class="stat-label">Strecke</span>
+          <span class="stat-val v-dist" id="dist-l">0.00</span>
+          <span class="stat-unit-sm">km</span>
+        </div>
+        <button class="reset-btn" id="reset-l" style="padding:11px 0;">↺ Reset Strecke</button>
+      </div>
+    </div>
+
+    <div id="limit-warn">LIMIT!</div>
+    <div id="error-msg"></div>
+  </div>
+</div>
+
+<!-- SETTINGS OVERLAY -->
+<div id="settings-overlay">
+  <div id="settings-panel">
+    <h2>Einstellungen</h2>
+    <div class="setting-row">
+      <label>Maximalgeschwindigkeit (km/h)</label>
+      <div class="preset-grid">
+        <button class="preset-btn" data-v="80">80</button>
+        <button class="preset-btn" data-v="120">120</button>
+        <button class="preset-btn active" data-v="160">160</button>
+        <button class="preset-btn" data-v="200">200</button>
+        <button class="preset-btn" data-v="260">260</button>
+        <button class="preset-btn" data-v="300">300</button>
+        <button class="preset-btn" data-v="320">320</button>
+        <button class="preset-btn" data-v="360">360</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <label>Eigener Wert</label>
+      <div class="custom-row">
+        <input type="number" id="custom-max" min="40" max="500" step="10" placeholder="z.B. 180">
+        <span>km/h</span>
+      </div>
+    </div>
+    <button id="settings-close">Speichern &amp; Schließen</button>
+  </div>
+</div>
+
+<script>
+// ─── STATE ───
+let MAX_SPEED = 160;
+let maxSpeed = 0;
+let totalDistance = 0;
+let lastPos = null;
+let isDark = true;
+let displaySpeed = 0;
+let animFrame = null;
+let isLandscape = false;
+
+// ─── ELEMENTS ───
+const gpsDot    = document.getElementById('gps-dot');
+const gpsLabel  = document.getElementById('gps-label');
+const errorMsg  = document.getElementById('error-msg');
+const limitWarn = document.getElementById('limit-warn');
+const themeBtn  = document.getElementById('theme-btn');
+const settingsBtn = document.getElementById('settings-btn');
+const settingsOverlay = document.getElementById('settings-overlay');
+const settingsClose = document.getElementById('settings-close');
+const customMaxInput = document.getElementById('custom-max');
+const presetBtns = document.querySelectorAll('.preset-btn');
+
+// portrait refs
+const canvasP = document.getElementById('canvas-p');
+const ctxP    = canvasP.getContext('2d');
+const spdP    = document.getElementById('spd-p');
+const unitP   = document.getElementById('unit-p');
+const maxP    = document.getElementById('max-p');
+const distP   = document.getElementById('dist-p');
+const resetP  = document.getElementById('reset-p');
+const gaugeP  = document.getElementById('gauge-p');
+
+// landscape refs
+const canvasL = document.getElementById('canvas-l');
+const ctxL    = canvasL.getContext('2d');
+const spdL    = document.getElementById('spd-l');
+const unitL   = document.getElementById('unit-l');
+const maxL    = document.getElementById('max-l');
+const distL   = document.getElementById('dist-l');
+const resetL  = document.getElementById('reset-l');
+const gaugeL  = document.getElementById('gauge-l');
+
+function gc(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+
+// ─── LAYOUT SIZING ───
+function layout(){
+  const W = window.innerWidth;
+  const H = window.innerHeight - 48; // minus header
+  isLandscape = W > H;
+
+  const pL = document.getElementById('portrait-layout');
+  const lL = document.getElementById('landscape-layout');
+
+  if(isLandscape){
+    pL.style.display = 'none';
+    lL.style.display = 'flex';
+    sizeGauge(canvasL, gaugeL, spdL, unitL, true, W, H);
+  } else {
+    lL.style.display = 'none';
+    pL.style.display = 'flex';
+    sizeGauge(canvasP, gaugeP, spdP, unitP, false, W, H);
+  }
+  drawGauge(ctxP, canvasP, displaySpeed, false);
+  drawGauge(ctxL, canvasL, displaySpeed, false);
+}
+
+function sizeGauge(canvas, wrap, spdEl, unitEl, land, W, H){
+  let gSize;
+  if(land){
+    // landscape: gauge gets ~55% of width, full height minus padding
+    gSize = Math.min(W * 0.55, H - 20);
+  } else {
+    // portrait: gauge fills width minus padding, and at most 55% of height
+    gSize = Math.min(W - 24, H * 0.55);
+  }
+  gSize = Math.floor(gSize);
+  wrap.style.width  = gSize + 'px';
+  wrap.style.height = gSize + 'px';
+  canvas.style.width  = gSize + 'px';
+  canvas.style.height = gSize + 'px';
+
+  // scale text relative to gauge size
+  spdEl.style.fontSize  = Math.round(gSize * 0.19) + 'px';
+  unitEl.style.fontSize = Math.round(gSize * 0.055) + 'px';
+  unitEl.style.marginTop = Math.round(gSize * 0.02) + 'px';
+
+  // stat cards font sizes
+  const statVal = isLandscape ? H * 0.12 : gSize * 0.095;
+  document.querySelectorAll('.stat-val').forEach(el => {
+    el.style.fontSize = Math.round(Math.min(Math.max(statVal, 18), 36)) + 'px';
+  });
+  document.querySelectorAll('.reset-btn').forEach(el => {
+    el.style.fontSize  = Math.round(Math.min(H * 0.025, 12)) + 'px';
+    el.style.padding   = Math.round(H * 0.022) + 'px';
+  });
+}
+
+// ─── DRAW GAUGE ───
+function drawGauge(ctx, canvas, speed){
+  const dpr  = window.devicePixelRatio || 1;
+  const size = parseInt(canvas.style.width) || canvas.getBoundingClientRect().width || 200;
+  canvas.width  = size * dpr;
+  canvas.height = size * dpr;
+  ctx.scale(dpr, dpr);
+
+  const cx = size/2, cy = size/2;
+  const r  = size * 0.41;
+  const startA = Math.PI * 0.75;
+  const endA   = Math.PI * 2.25;
+  const arc    = endA - startA;
+  const frac   = Math.min(Math.max(speed / MAX_SPEED, 0), 1);
+
+  ctx.clearRect(0, 0, size, size);
+
+  // Track bg
+  ctx.beginPath(); ctx.arc(cx, cy, r, startA, endA);
+  ctx.strokeStyle = gc('--bg3');
+  ctx.lineWidth = size * 0.054; ctx.lineCap = 'round'; ctx.stroke();
+
+  // Zone tints
+  [[0, 0.5, gc('--accent')],[0.5, 0.75,'#ffcc00'],[0.75, 1.0, gc('--accent2')]].forEach(([s,e,c])=>{
+    ctx.beginPath(); ctx.arc(cx, cy, r, startA + arc*s, startA + arc*e);
+    ctx.strokeStyle = c; ctx.globalAlpha = 0.11;
+    ctx.lineWidth = size * 0.054; ctx.lineCap = 'butt'; ctx.stroke(); ctx.globalAlpha = 1;
+  });
+
+  // Active arc
+  if(frac > 0){
+    const ae = startA + arc * frac;
+    const g = ctx.createLinearGradient(
+      cx + r*Math.cos(startA), cy + r*Math.sin(startA),
+      cx + r*Math.cos(ae),     cy + r*Math.sin(ae));
+    if(frac < 0.5){
+      g.addColorStop(0, gc('--accent')); g.addColorStop(1, gc('--accent'));
+    } else if(frac < 0.75){
+      g.addColorStop(0, gc('--accent')); g.addColorStop(1, '#ffcc00');
+    } else {
+      g.addColorStop(0, '#ffcc00'); g.addColorStop(1, gc('--accent2'));
+    }
+    ctx.beginPath(); ctx.arc(cx, cy, r, startA, ae);
+    ctx.strokeStyle = g; ctx.lineWidth = size * 0.054; ctx.lineCap = 'round'; ctx.stroke();
+  }
+
+  // Ticks — dynamically based on MAX_SPEED
+  const step = MAX_SPEED <= 100 ? 10 : MAX_SPEED <= 200 ? 20 : MAX_SPEED <= 300 ? 30 : 40;
+  const majorEvery = MAX_SPEED <= 100 ? 20 : MAX_SPEED <= 200 ? 40 : MAX_SPEED <= 300 ? 60 : 80;
+  for(let v = 0; v <= MAX_SPEED; v += step){
+    const f = v / MAX_SPEED;
+    const a = startA + arc * f;
+    const major = (v % majorEvery === 0);
+    const innerR = r - (major ? size*0.088 : size*0.052);
+    ctx.beginPath();
+    ctx.moveTo(cx + r*Math.cos(a), cy + r*Math.sin(a));
+    ctx.lineTo(cx + innerR*Math.cos(a), cy + innerR*Math.sin(a));
+    ctx.strokeStyle = major ? gc('--text2') : gc('--bg3');
+    ctx.lineWidth = major ? 2 : 1; ctx.lineCap = 'round'; ctx.stroke();
+    if(major){
+      const lR = r - size*0.155;
+      ctx.font = `${Math.round(size*0.062)}px 'Space Mono',monospace`;
+      ctx.fillStyle = gc('--text2');
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(v, cx + lR*Math.cos(a), cy + lR*Math.sin(a));
+    }
+  }
+
+  // Needle
+  const na = startA + arc * frac;
+  const nLen = r * 0.71; const nBack = r * 0.14;
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(na);
+  ctx.beginPath();
+  ctx.moveTo(-nBack, 0); ctx.lineTo(nLen, 2.2); ctx.lineTo(nLen, -2.2);
+  ctx.closePath();
+  ctx.fillStyle = frac > 0.75 ? gc('--accent2') : frac > 0.5 ? '#ffcc00' : gc('--accent');
+  ctx.fill(); ctx.restore();
+
+  // Center dots
+  ctx.beginPath(); ctx.arc(cx, cy, size*0.04, 0, Math.PI*2);
+  ctx.fillStyle = gc('--bg2'); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy, size*0.024, 0, Math.PI*2);
+  ctx.fillStyle = gc('--accent'); ctx.fill();
+}
+
+// ─── SPEED ANIMATION ───
+function setDisplay(speed){
+  const rounded = Math.round(speed);
+  spdP.textContent = rounded; spdL.textContent = rounded;
+  const frac = speed / MAX_SPEED;
+  const col = frac > 0.75 ? gc('--accent2') : frac > 0.5 ? '#ffcc00' : gc('--text');
+  spdP.style.color = col; spdL.style.color = col;
+  limitWarn.style.display = frac >= 1 ? 'block' : 'none';
+}
+
+function animateTo(target){
+  cancelAnimationFrame(animFrame);
+  const step = () => {
+    const diff = target - displaySpeed;
+    if(Math.abs(diff) < 0.15){
+      displaySpeed = target;
+      setDisplay(target);
+      drawGauge(ctxP, canvasP, target);
+      drawGauge(ctxL, canvasL, target);
+      return;
+    }
+    displaySpeed += diff * 0.13;
+    setDisplay(displaySpeed);
+    drawGauge(ctxP, canvasP, displaySpeed);
+    drawGauge(ctxL, canvasL, displaySpeed);
+    animFrame = requestAnimationFrame(step);
+  };
+  animFrame = requestAnimationFrame(step);
+}
+
+// ─── GPS ───
+function calcDist(la1,lo1,la2,lo2){
+  const R=6371, dLa=(la2-la1)*Math.PI/180, dLo=(lo2-lo1)*Math.PI/180;
+  const a=Math.sin(dLa/2)**2+Math.cos(la1*Math.PI/180)*Math.cos(la2*Math.PI/180)*Math.sin(dLo/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+function updateStats(){
+  maxP.textContent = Math.round(maxSpeed);
+  maxL.textContent = Math.round(maxSpeed);
+  distP.textContent = totalDistance.toFixed(2);
+  distL.textContent = totalDistance.toFixed(2);
+}
+
+function startGPS(){
+  if(!navigator.geolocation){
+    setError('GPS nicht verfügbar.'); gpsDot.className='error'; gpsLabel.textContent='N/A'; return;
+  }
+  gpsDot.className='searching'; gpsLabel.textContent='Suche...';
+  navigator.geolocation.watchPosition(pos=>{
+    gpsDot.className='active';
+    gpsLabel.textContent=`±${Math.round(pos.coords.accuracy)}m`;
+    const kmh = Math.max(0,(pos.coords.speed||0)*3.6);
+    if(kmh>maxSpeed){ maxSpeed=kmh; updateStats(); }
+    if(lastPos){
+      const d=calcDist(lastPos.coords.latitude,lastPos.coords.longitude,pos.coords.latitude,pos.coords.longitude);
+      if(d<0.5){ totalDistance+=d; updateStats(); }
+    }
+    lastPos=pos;
+    animateTo(kmh);
+    hideError();
+  }, err=>{
+    gpsDot.className='error';
+    const m={1:'GPS verweigert.',2:'Position nicht verfügbar.',3:'GPS-Timeout.'};
+    setError(m[err.code]||'GPS-Fehler'); gpsLabel.textContent='Fehler';
+  },{enableHighAccuracy:true,maximumAge:500,timeout:10000});
+}
+
+function setError(m){ errorMsg.textContent=m; errorMsg.style.display='block'; }
+function hideError(){ errorMsg.style.display='none'; }
+
+// ─── RESET ───
+function doReset(full){
+  totalDistance=0; lastPos=null;
+  if(full){ maxSpeed=0; }
+  updateStats();
+}
+function bindReset(btn){
+  let timer;
+  btn.addEventListener('click',()=>doReset(false));
+  btn.addEventListener('touchstart',()=>{ timer=setTimeout(()=>doReset(true),1200); },{passive:true});
+  btn.addEventListener('touchend',()=>clearTimeout(timer));
+  btn.addEventListener('touchmove',()=>clearTimeout(timer));
+}
+bindReset(resetP); bindReset(resetL);
+
+// ─── THEME ───
+themeBtn.addEventListener('click',()=>{
+  isDark=!isDark;
+  document.documentElement.setAttribute('data-theme',isDark?'dark':'light');
+  themeBtn.textContent = isDark?'🌙':'☀️';
+  drawGauge(ctxP,canvasP,displaySpeed);
+  drawGauge(ctxL,canvasL,displaySpeed);
+});
+
+// ─── SETTINGS ───
+settingsBtn.addEventListener('click',()=>settingsOverlay.classList.add('open'));
+settingsOverlay.addEventListener('click',e=>{ if(e.target===settingsOverlay) applyClose(); });
+settingsClose.addEventListener('click', applyClose);
+
+function applyClose(){
+  const custom = parseInt(customMaxInput.value);
+  if(customMaxInput.value && !isNaN(custom) && custom >= 40 && custom <= 500){
+    setMaxSpeed(custom);
+  }
+  settingsOverlay.classList.remove('open');
+  customMaxInput.value = '';
+}
+
+presetBtns.forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    presetBtns.forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    setMaxSpeed(parseInt(btn.dataset.v));
+    customMaxInput.value = '';
+  });
+});
+
+function setMaxSpeed(v){
+  MAX_SPEED = v;
+  presetBtns.forEach(b=>{ b.classList.toggle('active', parseInt(b.dataset.v)===v); });
+  drawGauge(ctxP,canvasP,displaySpeed);
+  drawGauge(ctxL,canvasL,displaySpeed);
+}
+
+// ─── RESIZE / ORIENTATION ───
+let resizeTimer;
+window.addEventListener('resize',()=>{
+  clearTimeout(resizeTimer);
+  resizeTimer=setTimeout(()=>{ layout(); },60);
+});
+
+// ─── INIT ───
+layout();
+startGPS();
+updateStats();
+if('wakeLock' in navigator) navigator.wakeLock.request('screen').catch(()=>{});
+</script>
+</body>
+</html>
